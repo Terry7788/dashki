@@ -3,6 +3,8 @@ import Anthropic from '@anthropic-ai/sdk';
 // ─── Claude ───────────────────────────────────────────────────────────────────
 
 export const CLAUDE_MODEL = 'claude-haiku-5-5';
+// The coach's weekly review reads a whole week of food, so it gets the stronger model.
+export const CLAUDE_COACH_MODEL = 'claude-sonnet-5-5';
 
 export const claude = process.env.ANTHROPIC_API_KEY
   ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
@@ -28,11 +30,12 @@ interface AskJsonOptions {
   system: string;
   prompt: string;
   image?: { mediaType: ImageMediaType; data: string };
+  model?: string;
 }
 
 /** One-shot request that returns the JSON text of Claude's reply (markdown
  *  fences and any stray prose stripped). Callers JSON.parse and validate. */
-export async function askJson({ system, prompt, image }: AskJsonOptions): Promise<string> {
+export async function askJson({ system, prompt, image, model }: AskJsonOptions): Promise<string> {
   if (!claude) throw new Error(CLAUDE_NOT_CONFIGURED);
 
   const content: Anthropic.ContentBlockParam[] = [];
@@ -45,7 +48,7 @@ export async function askJson({ system, prompt, image }: AskJsonOptions): Promis
   content.push({ type: 'text', text: prompt });
 
   const response = await claude.messages.create({
-    model: CLAUDE_MODEL,
+    model: model ?? CLAUDE_MODEL,
     // Thinking counts toward max_tokens, so leave room for it on top of
     // the few hundred tokens of JSON these prompts ask for.
     max_tokens: 4000,

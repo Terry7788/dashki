@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Sidebar from '@/components/Sidebar';
 import MobileHeader from '@/components/MobileHeader';
 import BottomTabs from '@/components/BottomTabs';
+import CoachOffer from '@/components/coach/CoachOffer';
 import { THEME_EVENT, THEME_KEY, applyTheme, toggleTheme as flipTheme } from '@/lib/theme';
 import { getPreferences } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
@@ -74,6 +75,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <BottomTabs />
+      <CoachOffer />
     </body>
   );
 }

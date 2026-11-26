@@ -6,7 +6,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Calendar, ChevronRight, Footprints, Moon, Salad, Scale, Settings as SettingsIcon, Sun } from 'lucide-react';
+import { Calendar, ChevronRight, Footprints, Moon, Salad, Scale, Settings as SettingsIcon, Sun, Target } from 'lucide-react';
+import { fmtKcal, useCoach } from '@/lib/coach';
 import { MicroLabel } from '@/components/ui';
 import { getLatestWeight, getSavedMeals, getTodaySteps } from '@/lib/api';
 import { THEME_EVENT, isDarkNow, toggleTheme } from '@/lib/theme';
@@ -61,6 +62,7 @@ export default function MorePage() {
   const [meals, setMeals] = useState('');
   const [weight, setWeight] = useState('');
   const [steps, setSteps] = useState('');
+  const coach = useCoach();
 
   useEffect(() => {
     setDark(isDarkNow());
@@ -77,6 +79,12 @@ export default function MorePage() {
       <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.4px', margin: 0, color: 'var(--color-foreground)' }}>
         More
       </h1>
+
+      {coach?.enabled && (
+        <div style={{ ...CARD, marginTop: 20 }}>
+          <Row href="/coach" label="Coach" icon={Target} value={`${fmtKcal(coach.targets.calories)} kcal`} first />
+        </div>
+      )}
 
       <MicroLabel style={{ margin: '20px 0 6px 4px' }}>Food</MicroLabel>
       <div style={CARD}>

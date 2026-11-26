@@ -27,6 +27,8 @@ import {
 import type { HomeMetric } from '@/lib/api';
 import type { Goals } from '@/lib/types';
 import { useSocketEvent } from '@/lib/useSocketEvent';
+import { useCoach } from '@/lib/coach';
+import CoachSettingsCard from '@/components/coach/CoachSettingsCard';
 
 const DEFAULT_GOALS: Goals = {
   id: 0,
@@ -174,6 +176,7 @@ function Switch({
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
+  const coach = useCoach();
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const [displayName, setDisplayName] = useState<string>('');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -188,6 +191,12 @@ export default function SettingsPage() {
     'steps',
     'weight',
   ]);
+
+  // The coach changes calories, protein and the goal weight: show them as they are now.
+  const coachTargets = coach ? `${coach.enabled}|${coach.targets.calories}|${coach.targets.protein}|${coach.targets.weight_kg}` : '';
+  useEffect(() => {
+    if (coachTargets) getGoals().then(setGoals).catch(() => {});
+  }, [coachTargets]);
 
   useEffect(() => {
     getGoals().then(setGoals).catch(() => {});
@@ -346,6 +355,13 @@ export default function SettingsPage() {
         </CardShell>
       </div>
 
+      {/* AI Smart Coach */}
+      {coach && (
+        <div style={{ marginTop: 16 }}>
+          <CoachSettingsCard state={coach} />
+        </div>
+      )}
+
       {/* Daily goals */}
       <div style={{ marginTop: 16 }}>
         <CardShell
@@ -378,6 +394,12 @@ export default function SettingsPage() {
             </span>
           }
         >
+          {coach?.enabled && (
+            <p className="co-sm" style={{ paddingBottom: 6 }}>
+              Calories and protein are set with your coach. You can still type your own here: the coach carries on from
+              your number at the next check-in.
+            </p>
+          )}
           <Row
             label="Calories"
             hint="Target daily energy intake."
@@ -415,11 +437,15 @@ export default function SettingsPage() {
             label="Weight"
             hint="Long-term target."
             control={
-              <NumInput
-                value={goals.weight_kg ?? ''}
-                onChange={(v) => saveGoal('weight_kg', v || null)}
-                unit="kg"
-              />
+              coach?.enabled && coach.goal?.type !== 'maintain' ? (
+                <span className="co-sm">{goals.weight_kg ?? '–'} kg · change it under Goal and pace</span>
+              ) : (
+                <NumInput
+                  value={goals.weight_kg ?? ''}
+                  onChange={(v) => saveGoal('weight_kg', v || null)}
+                  unit="kg"
+                />
+              )
             }
           />
           <Row

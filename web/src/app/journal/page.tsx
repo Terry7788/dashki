@@ -2210,6 +2210,15 @@ export default function JournalPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
+    // ?date=YYYY-MM-DD opens that day (the coach's "Log what I ate" for yesterday).
+    const day = params.get('date');
+    if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      const d = new Date(day + 'T12:00:00');
+      if (!Number.isNaN(d.getTime()) && d.getTime() <= Date.now()) setCurrentDate(d);
+      params.delete('date');
+      const rest = params.toString();
+      window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+    }
     const want = params.get('addFood');
     if (want) {
       // ?addFood=1 picks the meal by the time of day; ?addFood=lunch (Home's "Log lunch") names it.

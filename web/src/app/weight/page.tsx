@@ -29,6 +29,8 @@ import {
 } from '@/lib/api';
 import type { WeightEntry, WeightJourney } from '@/lib/types';
 import { JourneyCard } from '@/components/JourneyCard';
+import { useCoach } from '@/lib/coach';
+import CoachWeightCard from '@/components/coach/CoachWeightCard';
 import { FoodSheet } from '@/components/food/FoodSheet';
 import { useSocketEvent } from '@/lib/useSocketEvent';
 import {
@@ -524,6 +526,7 @@ export default function WeightPage() {
   const [goalWeight, setGoalWeight] = useState<number | null>(null);
   const [journey, setJourney] = useState<WeightJourney | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const coach = useCoach();
   useOpenParam('log', () => setLogOpen(true)); // the "+" menu's Weigh in
 
   const loadEntries = useCallback(async () => {
@@ -812,7 +815,8 @@ export default function WeightPage() {
         )}
       </div>
 
-      <JourneyCard journey={journey} />
+      {/* With coaching on, the coach's numbers replace the fixed-TDEE journey card. */}
+      {coach?.enabled ? <CoachWeightCard state={coach} /> : <JourneyCard journey={journey} />}
 
       {/* Chart + recent */}
       <div

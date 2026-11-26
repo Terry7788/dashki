@@ -517,6 +517,55 @@ export function initDb(): Promise<void> {
         )
       `);
 
+      // ── AI Smart Coach ─────────────────────────────────────────────────────
+      // One instance is one person, so CoachState is a single row like Goals.
+      // CoachDays holds the answers to "did you log everything?" and
+      // CoachCheckins one row per reviewed week (numbers as JSON).
+      db.run(`
+        CREATE TABLE IF NOT EXISTS CoachState (
+          id              INTEGER PRIMARY KEY CHECK (id = 1),
+          enabled         INTEGER NOT NULL DEFAULT 0,
+          offer_seen_at   TEXT,
+          start_date      TEXT,
+          goal_type       TEXT,
+          goal_weight_kg  REAL,
+          pace_kg_week    REAL,
+          sex             TEXT,
+          age             INTEGER,
+          height_cm       REAL,
+          activity        TEXT,
+          start_weight_kg REAL,
+          estimate_tdee   REAL,
+          prev_calories   REAL,
+          prev_protein    REAL,
+          updated_at      DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      db.run(`INSERT OR IGNORE INTO CoachState (id) VALUES (1)`);
+
+      db.run(`
+        CREATE TABLE IF NOT EXISTS CoachDays (
+          date        TEXT PRIMARY KEY,
+          answer      TEXT NOT NULL,
+          answered_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+
+      db.run(`
+        CREATE TABLE IF NOT EXISTS CoachCheckins (
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          week_start TEXT NOT NULL UNIQUE,
+          week_end   TEXT NOT NULL,
+          data       TEXT NOT NULL,
+          data_hash  TEXT NOT NULL,
+          note       TEXT,
+          note_state TEXT NOT NULL DEFAULT 'pending',
+          decision   TEXT,
+          decided_at TEXT,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+
       // ── Sentinel to confirm serialization completed ────────────────────────
       db.run('SELECT 1', (err) => {
         if (err) reject(err);

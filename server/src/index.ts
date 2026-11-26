@@ -22,6 +22,7 @@ import aiRouter from './routes/ai';
 import { askJson, claude, CLAUDE_NOT_CONFIGURED } from './claude';
 import authRouter from './routes/auth';
 import userGoalsRouter from './routes/userGoals';
+import coachRouter, { startCoachTimer } from './routes/coach';
 
 // ─── App Setup ────────────────────────────────────────────────────────────────
 
@@ -140,6 +141,7 @@ app.use('/api/goals', goalsRouter);
 app.use('/api/preferences', preferencesRouter);
 app.use('/api/migration', migrationRouter);
 app.use('/api/ai', aiRouter);
+app.use('/api/coach', coachRouter);
 
 // ─── Voice Parsing ────────────────────────────────────────────────────────────
 
@@ -343,6 +345,7 @@ async function start() {
     await seedFoodsIfNeeded();
     server.listen(PORT, () => {
       logger.info(`[server] Dashki API running on http://localhost:${PORT}`);
+      startCoachTimer();
     });
   } catch (err) {
     logger.error('[server] Failed to initialise database:', err);

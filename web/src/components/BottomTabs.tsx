@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { Home, MoreHorizontal, NotebookPen, Plus, Utensils, X } from 'lucide-react';
 import AddMenu from '@/components/AddMenu';
 
-const MORE_PATHS = ['/more', '/meals', '/weight', '/steps', '/calendar', '/settings'];
+const MORE_PATHS = ['/more', '/coach', '/meals', '/weight', '/steps', '/calendar', '/settings'];
 
 function Tab({ href, label, icon: Icon, active }: { href: string; label: string; icon: React.ElementType; active: boolean }) {
   return (

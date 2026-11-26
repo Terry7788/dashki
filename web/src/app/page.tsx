@@ -36,6 +36,8 @@ import {
   getPreferences,
 } from '@/lib/api';
 import type { HomeMetric } from '@/lib/api';
+import { useCoach } from '@/lib/coach';
+import CoachCard from '@/components/coach/CoachCard';
 import { useSocketEvent } from '@/lib/useSocketEvent';
 import type {
   DailySummary,
@@ -182,6 +184,7 @@ type Variant = 'today' | 'week';
 
 export default function DashboardPage() {
   const today = todayISO();
+  const coach = useCoach();
   const [variant, setVariant] = useState<Variant>('today');
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<DailySummary | null>(null);
@@ -390,7 +393,8 @@ export default function DashboardPage() {
           marginTop: 5,
         }}
       >
-      <StreakBadge streak={streak} />
+      {/* With coaching on, the streak counts fully logged days and sits in the coach card. */}
+      {!coach?.enabled && <StreakBadge streak={streak} />}
       {/* Variant switcher */}
       <div
         style={{
@@ -448,6 +452,8 @@ export default function DashboardPage() {
       </div>
       </div>
       </GreetingHeader>
+
+      {coach?.enabled && <CoachCard state={coach} onWeighIn={() => setWeightModal(true)} />}
 
       {variant === 'today' ? (
         <TodayVariant

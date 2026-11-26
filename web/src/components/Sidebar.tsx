@@ -18,8 +18,10 @@ import {
   Sun,
   Moon,
   Plus,
+  Target,
   X,
 } from 'lucide-react';
+import { useCoach } from '@/lib/coach';
 import AddMenu from '@/components/AddMenu';
 
 interface NavItem {
@@ -34,6 +36,9 @@ const NAV_FOOD: NavItem[] = [
   { label: 'Foods', href: '/foods', icon: Utensils },
   { label: 'Meals', href: '/meals', icon: Salad },
 ];
+
+// Shown under Home once coaching is turned on.
+const NAV_COACH: NavItem = { label: 'Coach', href: '/coach', icon: Target };
 
 const NAV_TRACK: NavItem[] = [
   { label: 'Weight', href: '/weight', icon: Scale },
@@ -193,6 +198,8 @@ function DesktopSidebarContent({
   addOpen: boolean;
 }) {
   const pathname = usePathname();
+  const coach = useCoach();
+  const navFood = coach?.enabled ? [NAV_FOOD[0], NAV_COACH, ...NAV_FOOD.slice(1)] : NAV_FOOD;
 
   return (
     <div
@@ -260,7 +267,7 @@ function DesktopSidebarContent({
         <NavSection
           label="Food"
           collapsed={collapsed}
-          items={NAV_FOOD}
+          items={navFood}
           active={pathname}
         />
         <div style={{ height: collapsed ? 10 : 16 }} />
