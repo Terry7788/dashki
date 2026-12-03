@@ -471,6 +471,23 @@ i[data-lucide] > svg { width: var(--icon-size, 16px); height: var(--icon-size, 1
   .fs-tray { display: none; }
   .fs-pad { padding: 14px 16px 16px; }
 }
+/* A phone with the keyboard up (the folded Fold has about 400 px left): FoodSheet adds .fs-short and the
+   visible height. The meal bar, tabs and chips go while typing, so the list stays on show. */
+.fs-short .fs-panel { height: calc(var(--fs-vh) - 6px); animation: none; }
+.fs-short .fs-panel.compact { height: auto; max-height: calc(var(--fs-vh) - 6px); }
+.fs-short .fs-grab, .fs-short .fs-sub, .fs-short .fs-chips, .fs-short .fs-top .fs-seg { display: none; }
+.fs-short .fs-head { padding: 8px 14px 6px; }
+.fs-short .fs-title { font-size: 17px; }
+.fs-short .fs-x { width: 32px; height: 32px; }
+.fs-short .fs-top { padding-bottom: 6px; }
+.fs-short .fs-top:not(:has(.fs-search, .fs-err)) { display: none; }
+.fs-short .fs-row { padding: 6px 14px; }
+.fs-short .fs-tray { flex-direction: row; align-items: center; margin: 0 8px 6px; padding: 8px 8px 8px 12px; border-radius: 16px; animation: none; }
+.fs-short .fs-tray > div:first-child { flex: 1; min-width: 0; flex-wrap: wrap; row-gap: 0; }
+.fs-short .fs-tray > div:first-child > .fs-meta { flex-basis: 100%; min-width: 0; }
+.fs-short .fs-tray > div:first-child > button { display: none; }
+.fs-short .fs-tray .fs-btn { width: auto; flex: none; height: 44px; padding: 0 18px; font-size: 15px; }
+.fs-short .fs-foot { padding: 6px 14px 8px; }
 @keyframes fsUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fsPop { from { transform: scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fsFade { from { opacity: 0; } to { opacity: 1; } }
@@ -548,6 +565,8 @@ i[data-lucide] > svg { width: var(--icon-size, 16px); height: var(--icon-size, 1
 .fs-num .u { font-size: 13px; color: var(--color-muted-foreground); white-space: nowrap; margin-left: 6px; }
 .fs-num.big { height: 60px; }
 .fs-num.big input { font-size: 24px; }
+/* Three big boxes in one row (Quick add) on a phone. */
+@media (max-width: 699px) { .fs-num3 .fs-num.big { padding: 0 10px; } .fs-num3 .fs-num.big input { font-size: 22px; } .fs-num3 .fs-num .u { margin-left: 4px; } }
 .fs-card { background: var(--color-surface-warm); border: 1px solid var(--color-border); border-radius: 16px; }
 .fs-side .fs-card { background: var(--color-surface); }
 .fs-err { font-size: 13px; color: var(--color-critical); background: rgba(201,28,43,.10); border: 1px solid rgba(201,28,43,.25); padding: 8px 12px; border-radius: 10px; }

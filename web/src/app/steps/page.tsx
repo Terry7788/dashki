@@ -7,6 +7,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useOpenParam } from '@/lib/useOpenParam';
+import { useBackClose } from '@/lib/backClose';
 import { ChevronLeft, ChevronRight, Pencil, Trash2, Check, X, Plus, TrendingUp, Target, Star } from 'lucide-react';
 import { getSteps, getGoals, getStepLogs, createStepLog, updateStepLog, deleteStepLog } from '@/lib/api';
 import type { StepEntry, StepLogEntry } from '@/lib/types';
@@ -330,6 +331,7 @@ function AddStepsSheet({
 }: {
   open: boolean; tab: 'steps' | 'calc'; onClose: () => void; byDay: Map<string, number>; goal: number; today: Date;
 }) {
+  useBackClose(open, onClose);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };

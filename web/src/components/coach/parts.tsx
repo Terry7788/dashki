@@ -4,6 +4,7 @@
 
 import { ReactNode, useEffect, useLayoutEffect } from 'react';
 import { Check, Flame, HelpCircle, Minus, X } from 'lucide-react';
+import { useBackClose } from '@/lib/backClose';
 import { shortKcal, weekdayLong, weekdayShort, type DayStatus } from '@/lib/coach';
 
 // ─── Sheet ───────────────────────────────────────────────────────────────────
@@ -51,6 +52,7 @@ export function CoachSheet({
   sideWidth?: number;
 }) {
   useSheetLock();
+  useBackClose(true, onClose);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();

@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { Camera, ChevronRight, Footprints, Scale, Utensils } from 'lucide-react';
 import { getLatestWeight, getTodaySteps, getGoals } from '@/lib/api';
+import { useBackClose } from '@/lib/backClose';
 
 interface AddMenuProps {
   open: boolean;
@@ -30,6 +31,7 @@ export default function AddMenu({ open, onClose, variant }: AddMenuProps) {
   const [weightSub, setWeightSub] = useState('Log today’s weight');
   const [stepsSub, setStepsSub] = useState('Type steps or use the walk calculator');
   const [today, setToday] = useState('');
+  useBackClose(open, onClose);
 
   useEffect(() => {
     if (!open) return;

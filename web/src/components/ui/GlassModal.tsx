@@ -3,6 +3,7 @@
 import { ReactNode, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
+import { useBackClose } from '@/lib/backClose';
 
 type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -61,6 +62,7 @@ export default function GlassModal({
   mobileFullscreen = false,
   lockTabletHeight = false,
 }: GlassModalProps) {
+  useBackClose(isOpen, onClose);
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();

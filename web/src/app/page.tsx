@@ -236,10 +236,10 @@ export default function DashboardPage() {
   const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
-      // Last 7 days inclusive of today, oldest first.
+      // This calendar week, Monday to Sunday. Days after today stay empty.
       const week = Array.from({ length: 7 }, (_, i) => {
         const d = new Date();
-        d.setDate(d.getDate() - (6 - i));
+        d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + i);
         return d.toLocaleString('en-CA').split(',')[0];
       });
       const earliest = week[0];
@@ -1117,7 +1117,7 @@ function WeekVariant({
     };
   }, [selectedDate, today, todayEntries]);
 
-  // 7-day average (excludes today's partial)
+  // Weekly average: Monday up to yesterday (excludes today's partial)
   const avg7 = useMemo(() => {
     const past = weekJournal.filter((d) => !d.partial && d.cal > 0);
     if (past.length === 0) return null;
@@ -1168,7 +1168,7 @@ function WeekVariant({
               {avg7 != null && (
                 <>
                   {' '}
-                  · 7-day average{' '}
+                  · weekly average{' '}
                   <span
                     style={{
                       fontFamily: 'var(--font-mono)',
@@ -1201,6 +1201,7 @@ function WeekVariant({
                   day={d}
                   isToday={d.date === today}
                   isSelected={d.date === selectedDate}
+                  isFuture={d.date > today}
                   goal={goals.calories}
                   onSelect={() => setSelectedDate(d.date)}
                 />
@@ -1236,7 +1237,7 @@ function WeekVariant({
                       marginTop: 2,
                     }}
                   >
-                    {(d.steps / 1000).toFixed(1)}k
+                    {d.date > today ? '—' : (d.steps / 1000).toFixed(1) + 'k'}
                   </div>
                 </div>
               ))}
@@ -1711,12 +1712,14 @@ function DayStack({
   day,
   isToday,
   isSelected,
+  isFuture,
   goal,
   onSelect,
 }: {
   day: { date: string; cal: number; protein: number; partial?: boolean };
   isToday: boolean;
   isSelected: boolean;
+  isFuture: boolean;
   goal: number;
   onSelect: () => void;
 }) {
@@ -1736,7 +1739,8 @@ function DayStack({
     <button
       type="button"
       onClick={onSelect}
-      className="cursor-pointer"
+      disabled={isFuture}
+      className={isFuture ? undefined : 'cursor-pointer'}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -1746,6 +1750,7 @@ function DayStack({
         border: 0,
         padding: 0,
         fontFamily: 'inherit',
+        opacity: isFuture ? 0.45 : 1,
       }}
     >
       <div

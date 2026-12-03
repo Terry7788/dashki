@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef, Fragment } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Plus, Trash2, Pencil, Loader2, Clock, Search, Copy, MoreHorizontal, Move, Sunrise, Sun, Cookie, Moon, X, Sparkles, BookOpen, Check } from 'lucide-react';
 import Link from 'next/link';
@@ -28,6 +28,8 @@ import { useSocketEvent } from '@/lib/useSocketEvent';
 import { useIsNarrow } from '@/lib/useIsNarrow';
 import { QuantityInput } from '@/components/QuantityInput';
 import { nutritionFor, formatQuantity } from '@/lib/nutrition';
+import { kcalToKjStr, kjToKcalStr } from '@/lib/energy';
+import { FoodModal } from '@/components/food/FoodModal';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -167,6 +169,10 @@ function AddFoodModal({ isOpen, onClose, mealType: initialMealType, date, onAdde
   const [quickName, setQuickName] = useState('');
   const [quickCalories, setQuickCalories] = useState('');
   const [quickProtein, setQuickProtein] = useState('');
+  // Same as Add food: only kcal is saved. kjDraft keeps what was typed in the kJ box so
+  // rounding does not rewrite it mid-edit; typing calories (or an AI guess) takes over again.
+  const [kjDraft, setKjDraft] = useState('');
+  const [kjFromUser, setKjFromUser] = useState(false);
   // Only filled by the AI guess; used when "Add and save to my foods" creates the Food row.
   const [quickCarbs, setQuickCarbs] = useState<number | null>(null);
   const [quickFat, setQuickFat] = useState<number | null>(null);
@@ -297,6 +303,7 @@ function AddFoodModal({ isOpen, onClose, mealType: initialMealType, date, onAdde
     try {
       const r = await estimateFood(quickName.trim());
       setQuickCalories(String(r.calories));
+      setKjFromUser(false);
       setQuickProtein(String(r.protein));
       setQuickCarbs(r.carbs);
       setQuickFat(r.fat);
@@ -311,6 +318,8 @@ function AddFoodModal({ isOpen, onClose, mealType: initialMealType, date, onAdde
   function resetQuick() {
     setQuickName('');
     setQuickCalories('');
+    setKjDraft('');
+    setKjFromUser(false);
     setQuickProtein('');
     setQuickCarbs(null);
     setQuickFat(null);
@@ -746,8 +755,11 @@ function AddFoodModal({ isOpen, onClose, mealType: initialMealType, date, onAdde
             <div className="fs-meta">{aiResult.reasoning} Change the numbers if yours was different.</div>
           </div>
         )}
-        <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 10 }}>
-          <NumBox big label="Calories" value={quickCalories} onChange={setQuickCalories} unit="kcal" />
+        <div className="fs-num3" style={{ display: 'grid', gridTemplateColumns: wide ? '1.3fr 1fr 1fr' : '1.15fr 1fr .9fr', gap: wide ? 10 : 8 }}>
+          <NumBox big label="Calories" value={quickCalories} unit="kcal"
+            onChange={(v) => { setQuickCalories(v); setKjFromUser(false); }} />
+          <NumBox big label="Energy" value={kjFromUser ? kjDraft : kcalToKjStr(quickCalories)} unit="kJ" step="1"
+            onChange={(v) => { setKjDraft(v); setKjFromUser(true); setQuickCalories(kjToKcalStr(v)); }} />
           <NumBox big label="Protein" value={quickProtein} onChange={setQuickProtein} unit="g" step="0.1" />
         </div>
         {wide && <div className="fs-meta" style={{ whiteSpace: 'normal' }}>Only logs it to this day. “Add and save” also keeps it in your foods.</div>}
@@ -1233,36 +1245,73 @@ const MENU_ITEM_BASE =
 const MENU_ITEM_HOVER = 'hover:bg-[color:var(--color-surface-warm)]';
 
 // Submenu of meal types — used by both "Move to" and "Copy to". Picks a
-// destination meal and fires `onPick`. Auto-flips to the left when there
-// isn't enough room on the right.
+// destination meal and fires `onPick`. Opens beside the menu on the side with room.
 interface MealSubmenuProps {
   icon: typeof Move;
   label: string;
-  currentMeal: MealType;
+  /** Greyed out in the list. Left out when every meal is a valid choice (another day). */
+  currentMeal?: MealType;
   onPick: (target: MealType) => void;
 }
 
 function MealSubmenu({ icon: Icon, label, currentMeal, onPick }: MealSubmenuProps) {
   const [open, setOpen] = useState(false);
-  const [flip, setFlip] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Where the list goes, worked out from its real size before it is shown:
+  // beside the menu on the side with room, or over the menu on a screen too
+  // narrow for either side, and upwards when it would run off the bottom.
+  const [place, setPlace] = useState<{ side: 'right' | 'left' | 'over'; up: boolean } | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open || !triggerRef.current || typeof window === 'undefined') return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    setFlip(rect.right + 180 + 8 > window.innerWidth);
+  useLayoutEffect(() => {
+    if (!open) {
+      setPlace(null);
+      return;
+    }
+    const wrap = wrapRef.current;
+    const list = listRef.current;
+    if (!wrap || !list) return;
+    const row = wrap.getBoundingClientRect();
+    const w = list.offsetWidth + 4;
+    const h = list.offsetHeight;
+    const side = row.right + w + 8 <= window.innerWidth ? 'right' : row.left - w - 8 >= 0 ? 'left' : 'over';
+    const top = side === 'over' ? row.bottom : row.top;
+    setPlace({ side, up: top + h + 8 > window.innerHeight });
   }, [open]);
+
+  // A tap anywhere else closes the list (a mouse closes it by moving away).
+  useEffect(() => {
+    if (!open) return;
+    function away(e: PointerEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+
+  const sideCls =
+    place?.side === 'left' ? 'right-full mr-1' : place?.side === 'over' ? 'right-0' : 'left-full ml-1';
+  const upCls =
+    place?.side === 'over' ? (place.up ? 'bottom-full' : 'top-full') : place?.up ? 'bottom-0' : 'top-0';
 
   return (
     <div
+      ref={wrapRef}
       className="relative"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      // Hover is for a mouse only. A finger also sends "enter", just before its
+      // tap, and the tap would then close what the enter had opened.
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setOpen(true)}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)}
     >
       <button
-        ref={triggerRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => {
+          // A mouse click keeps the hovered list open; a tap opens and closes it.
+          const mouse = (e.nativeEvent as PointerEvent).pointerType === 'mouse';
+          setOpen((v) => (mouse ? true : !v));
+        }}
         className={`${MENU_ITEM_BASE} ${MENU_ITEM_HOVER} justify-between`}
       >
         <span className="flex items-center gap-2.5">
@@ -1273,13 +1322,16 @@ function MealSubmenu({ icon: Icon, label, currentMeal, onPick }: MealSubmenuProp
       </button>
       {open && (
         <div
-          className={`absolute top-0 ${flip ? 'right-full mr-1' : 'left-full ml-1'}`}
-          style={MENU_SURFACE_STYLE}
+          ref={listRef}
+          role="menu"
+          className={`absolute z-10 ${sideCls} ${upCls}`}
+          style={{ ...MENU_SURFACE_STYLE, visibility: place ? 'visible' : 'hidden' }}
         >
           {MEAL_TYPES.map((m) => (
             <button
               key={m}
               type="button"
+              role="menuitem"
               disabled={m === currentMeal}
               onClick={() => onPick(m)}
               className={`${MENU_ITEM_BASE} ${MENU_ITEM_HOVER} disabled:text-white/25 disabled:cursor-not-allowed disabled:hover:bg-transparent`}
@@ -1299,11 +1351,15 @@ interface EntryActionMenuProps {
   onEdit: () => void;
   onMove: (target: MealType) => void;
   onCopy: (target: MealType) => void;
+  /** Only when looking at another day: copies the entry into today's journal. */
+  onCopyToday?: (target: MealType) => void;
+  /** Only for entries made from a saved food: opens that food's Edit food sheet. */
+  onEditFood?: () => void;
   onDelete: () => void;
   onClose: () => void;
 }
 
-function EntryActionMenu({ anchor, currentMeal, onEdit, onMove, onCopy, onDelete, onClose }: EntryActionMenuProps) {
+function EntryActionMenu({ anchor, currentMeal, onEdit, onMove, onCopy, onCopyToday, onEditFood, onDelete, onClose }: EntryActionMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1323,7 +1379,7 @@ function EntryActionMenu({ anchor, currentMeal, onEdit, onMove, onCopy, onDelete
 
   // Clamp anchor so the menu stays inside the viewport.
   const menuW = 200;
-  const menuH = 196;
+  const menuH = 196 + (onCopyToday ? 40 : 0) + (onEditFood ? 40 : 0);
   const x = typeof window !== 'undefined' ? Math.min(anchor.x, window.innerWidth - menuW - 8) : anchor.x;
   const y = typeof window !== 'undefined' ? Math.min(anchor.y, window.innerHeight - menuH - 8) : anchor.y;
 
@@ -1353,9 +1409,20 @@ function EntryActionMenu({ anchor, currentMeal, onEdit, onMove, onCopy, onDelete
         <Pencil className="w-4 h-4 text-white/55" />
         Edit
       </button>
+      {onEditFood && (
+        <button
+          type="button"
+          onClick={onEditFood}
+          className={`${MENU_ITEM_BASE} ${MENU_ITEM_HOVER}`}
+        >
+          <BookOpen className="w-4 h-4 text-white/55" />
+          Edit food information
+        </button>
+      )}
 
       <MealSubmenu icon={Move} label="Move to" currentMeal={currentMeal} onPick={onMove} />
       <MealSubmenu icon={Copy} label="Copy to" currentMeal={currentMeal} onPick={onCopy} />
+      {onCopyToday && <MealSubmenu icon={Copy} label="Copy to today" onPick={onCopyToday} />}
 
       <div className="my-1 mx-2 border-t border-white/[0.08]" />
 
@@ -1380,6 +1447,8 @@ interface EntryRowProps {
   onEdit: (entry: JournalEntry) => void;
   onDelete: (id: number) => Promise<void> | void;
   onCopy: (entry: JournalEntry, target: MealType) => Promise<void> | void;
+  onCopyToday?: (entry: JournalEntry, target: MealType) => Promise<void> | void;
+  onEditFood: (entry: JournalEntry) => void;
   onMove: (id: number, target: MealType) => Promise<void> | void;
   onDragStartEntry: () => void;
   onDragEndEntry: () => void;
@@ -1391,6 +1460,8 @@ function EntryRow({
   onEdit,
   onDelete,
   onCopy,
+  onCopyToday,
+  onEditFood,
   onMove,
   onDragStartEntry,
   onDragEndEntry,
@@ -1553,6 +1624,8 @@ function EntryRow({
           }}
           onMove={handleMove}
           onCopy={handleCopy}
+          onCopyToday={onCopyToday ? (target) => { setMenuAnchor(null); onCopyToday(entry, target); } : undefined}
+          onEditFood={entry.food_id != null ? () => { setMenuAnchor(null); onEditFood(entry); } : undefined}
           onDelete={() => {
             setMenuAnchor(null);
             handleDelete();
@@ -1574,6 +1647,8 @@ interface MealSectionProps {
   onEditRequest: (entry: JournalEntry) => void;
   onRequestAdd: (mealType: MealType) => void;
   onCopyEntry: (entry: JournalEntry, target: MealType) => Promise<void> | void;
+  onCopyEntryToday?: (entry: JournalEntry, target: MealType) => Promise<void> | void;
+  onEditFood: (entry: JournalEntry) => void;
   onMoveEntry: (id: number, target: MealType) => Promise<void> | void;
   draggingActive: boolean;
   onDragStartEntry: () => void;
@@ -1588,6 +1663,8 @@ function MealSection({
   onEditRequest,
   onRequestAdd,
   onCopyEntry,
+  onCopyEntryToday,
+  onEditFood,
   onMoveEntry,
   draggingActive,
   onDragStartEntry,
@@ -1751,6 +1828,8 @@ function MealSection({
                 onEdit={onEditRequest}
                 onDelete={handleDelete}
                 onCopy={onCopyEntry}
+                onCopyToday={onCopyEntryToday}
+                onEditFood={onEditFood}
                 onMove={onMoveEntry}
                 onDragStartEntry={onDragStartEntry}
                 onDragEndEntry={onDragEndEntry}
@@ -2196,6 +2275,8 @@ export default function JournalPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editEntry, setEditEntry] = useState<JournalEntry | null>(null);
+  const [editFood, setEditFood] = useState<Food | null>(null);
+  const [notice, setNotice] = useState('');
   const [showDateInput, setShowDateInput] = useState(false);
   const dateInputRef = useRef<HTMLInputElement>(null);
   const [goals, setGoals] = useState(DEFAULT_GOALS);
@@ -2261,6 +2342,7 @@ export default function JournalPage() {
   }
 
   const dateStr = toISODate(currentDate);
+  useEffect(() => setNotice(''), [dateStr]);
 
   const fetchEntries = useCallback(
     (silent = false) => {
@@ -2314,22 +2396,39 @@ export default function JournalPage() {
     setEditEntry(null);
   }
 
-  async function handleEntryCopy(entry: JournalEntry, target: MealType) {
+  // Copies within the day on show, or (toDate) into another day's journal.
+  async function handleEntryCopy(entry: JournalEntry, target: MealType, toDate?: string) {
     setError('');
+    setNotice('');
     try {
       const newEntry = await addJournalEntry({
-        date: entry.date,
+        date: toDate ?? entry.date,
         meal_type: target,
         food_id: entry.food_id ?? undefined,
         food_name_snapshot: entry.food_name_snapshot,
         quantity: entry.quantity ?? entry.servings ?? 1,
-        unit: 'serving',
+        // The entry's own unit: the server works the calories out again from amount and unit.
+        unit: (entry.unit as Unit) ?? 'serving',
         calories_snapshot: entry.calories_snapshot,
         protein_snapshot: entry.protein_snapshot,
       });
-      handleEntryAdded(newEntry);
+      if (newEntry.date === dateStr) handleEntryAdded(newEntry);
+      else setNotice(`Copied ${entry.food_name_snapshot} to today’s ${MEAL_LABELS[target].toLowerCase()}.`);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to copy entry');
+    }
+  }
+
+  // "Edit food information": the Foods page's Edit food sheet, opened here.
+  async function handleEditFood(entry: JournalEntry) {
+    if (entry.food_id == null) return;
+    setError('');
+    try {
+      const res = await fetch(`${BASE_URL}/api/foods/${entry.food_id}`);
+      if (!res.ok) throw new Error('That food is no longer in your foods.');
+      setEditFood((await res.json()) as Food);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not open the food');
     }
   }
 
@@ -2493,6 +2592,22 @@ export default function JournalPage() {
           {error}
         </div>
       )}
+      {notice && !error && (
+        <div
+          role="status"
+          style={{
+            marginTop: 16,
+            padding: '10px 14px',
+            borderRadius: 6,
+            background: 'color-mix(in srgb, var(--color-success) 12%, transparent)',
+            border: '1px solid color-mix(in srgb, var(--color-success) 30%, transparent)',
+            color: 'var(--color-foreground)',
+            fontSize: 13,
+          }}
+        >
+          {notice}
+        </div>
+      )}
 
       <div
         className="journal-grid"
@@ -2524,6 +2639,8 @@ export default function JournalPage() {
                 onEditRequest={setEditEntry}
                 onRequestAdd={(type) => setAddMealType(type)}
                 onCopyEntry={handleEntryCopy}
+                onCopyEntryToday={isToday ? undefined : (entry, target) => handleEntryCopy(entry, target, toISODate(new Date()))}
+                onEditFood={handleEditFood}
                 onMoveEntry={handleEntryMove}
                 draggingActive={draggingActive}
                 onDragStartEntry={() => setDraggingActive(true)}
@@ -2605,6 +2722,13 @@ export default function JournalPage() {
         onClose={() => setEditEntry(null)}
         entry={editEntry}
         onUpdated={handleEntryUpdated}
+      />
+      {/* The server rewrites every journal entry made from the food, then the journal reloads. */}
+      <FoodModal
+        isOpen={!!editFood}
+        onClose={() => setEditFood(null)}
+        editingFood={editFood}
+        onSaved={() => { setEditFood(null); silentRefetch(); }}
       />
       <EditGoalsModal
         isOpen={goalsModalOpen}

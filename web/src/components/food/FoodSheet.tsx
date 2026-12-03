@@ -10,6 +10,7 @@ import { Minus, Plus, Search, X } from 'lucide-react';
 import type { Food, MealType, Unit } from '@/lib/types';
 import { convertQuantity, nutritionFor } from '@/lib/nutrition';
 import { useIsNarrow } from '@/lib/useIsNarrow';
+import { useBackClose } from '@/lib/backClose';
 
 export const WIDE = 700;
 export const useIsWide = () => !useIsNarrow(WIDE);
@@ -33,6 +34,26 @@ function useScrollLock(active: boolean) {
       window.scrollTo({ top: y, left: 0, behavior: 'instant' as ScrollBehavior });
     };
   }, [active]);
+}
+
+// Phones with the keyboard up (the folded Fold has about 400 px left): the
+// sheet fills exactly the part of the screen that is still visible, and
+// `.fs-short` in globals.css drops what is not needed while typing, so the
+// list stays on show.
+const SHORT = 560;
+function useShortView(active: boolean): { short: boolean; style?: React.CSSProperties } {
+  const [view, setView] = useState<{ h: number; top: number } | null>(null);
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!active || !vv) { setView(null); return; }
+    const read = () => setView({ h: Math.round(vv.height), top: Math.round(vv.offsetTop) });
+    read();
+    vv.addEventListener('resize', read);
+    vv.addEventListener('scroll', read);
+    return () => { vv.removeEventListener('resize', read); vv.removeEventListener('scroll', read); };
+  }, [active]);
+  if (!view || view.h >= SHORT) return { short: false };
+  return { short: true, style: { top: view.top, bottom: 'auto', height: view.h, ['--fs-vh' as string]: `${view.h}px` } };
 }
 
 interface FoodSheetProps {
@@ -65,6 +86,8 @@ export function FoodSheet({
 }: FoodSheetProps) {
   const wide = useIsWide();
   useScrollLock(isOpen);
+  useBackClose(isOpen, onClose);
+  const shortView = useShortView(isOpen && !wide);
   useEffect(() => {
     if (!isOpen) return;
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -75,7 +98,7 @@ export function FoodSheet({
 
   const hasSide = wide && !!side;
   return (
-    <div className="fs-wrap" role="dialog" aria-modal="true" aria-labelledby="fs-title">
+    <div className={`fs-wrap${shortView.short ? ' fs-short' : ''}`} style={shortView.style} role="dialog" aria-modal="true" aria-labelledby="fs-title">
       <div className="fs-back" onClick={onClose} aria-hidden="true" />
       <div className={`fs-panel${compact ? ' compact' : ''}`} style={{ ['--fs-side' as string]: `${sideWidth}px` }}>
         <div className="fs-grab" />
